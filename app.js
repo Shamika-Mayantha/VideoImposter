@@ -39,7 +39,16 @@ try { me = { ...me, ...JSON.parse(localStorage.getItem('wc-me') || '{}') }; } ca
 const seat = () => { try { return JSON.parse(mem.get('wc-seat')); } catch { return null; } };
 const address = code => location.pathname + (code ? '?room=' + code : '');
 
+// Clips this browser has met, oldest first. Sent when entering a room so a new room does not repeat them.
+const met = () => { try { const a = JSON.parse(localStorage.getItem('wc-met')); return Array.isArray(a) ? a : []; } catch { return []; } };
+function remember(...clips) {
+  const ids = clips.filter(Boolean).map(v => v.id), old = met();
+  if (!ids.length || ids.every(id => old.includes(id))) return;
+  try { localStorage.setItem('wc-met', JSON.stringify([...old.filter(id => !ids.includes(id)), ...ids].slice(-200))); } catch {}
+}
+
 async function tell(m) {
+  if (m.t === 'create' || m.t === 'join') m = { ...m, seen: met() };
   const mine = seat(), before = mine?.token;
   let out;
   try {
@@ -73,6 +82,7 @@ function receive(out, m) {
   if (!s || (state && s.code === state.code && s.ver < state.ver)) return;
   skew = s.now - Date.now();
   state = s;
+  remember(s.video, s.crewVideo, s.oddVideo);
   if (s.note && s.note.id !== seenNote) { seenNote = s.note.id; toast(s.note.text); }
   const same = JSON.stringify({ ...s, now: 0, ver: 0 });
   if (same !== shown) { shown = same; render(); }

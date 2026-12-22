@@ -3,6 +3,7 @@
 import { VIDEOS } from './videos.js';
 
 export const CATEGORIES = [...new Set(VIDEOS.map(v => v.cat))];
+const IDS = new Set(VIDEOS.map(v => v.id)), SEEN_MAX = 200;
 const MIN = 3, MAX = 10, AVATARS = 10;
 const OPTIONS = { hintTime: [20, 30, 45, 60], hintRounds: [1, 2, 3, 4], games: [1, 3, 5, 7] };
 const WATCH_LIMIT = 150, VOTE_LIMIT = 90;
@@ -45,6 +46,11 @@ export function join(r, m, now) {
   const av = !taken.has(want) ? want : [...Array(AVATARS).keys()].find(i => !taken.has(i)) ?? want;
   const p = { id: hex(4), token: hex(16), name, av, score: 0, seen: now };
   r.players.push(p);
+  // Clips this player met in earlier rooms count as seen here too. r.used runs oldest to newest.
+  if (Array.isArray(m.seen)) {
+    const known = new Set(m.seen.slice(-SEEN_MAX).filter(id => IDS.has(id) && !r.used.includes(id)));
+    r.used.unshift(...known);
+  }
   return p;
 }
 export const who = (r, token) => typeof token === 'string' && token ? r.players.find(p => p.token === token) : undefined;
@@ -74,14 +80,18 @@ export function view(r, me, now) {
 }
 
 function deal(r, now) {
-  const cat = r.settings.category === 'Everything' ? pick(CATEGORIES) : r.settings.category;
   // Both videos are the same type (two cats, two news interviews), so the impostor's honest hints
   // still sound right. A type is out once it has fewer than two clips this room has not seen.
-  const all = VIDEOS.filter(v => v.cat === cat);
-  const usable = () => { const f = all.filter(v => !r.used.includes(v.id)); return f.filter(v => f.some(o => o !== v && o.type === v.type)); };
+  const cat = r.settings.category, pool = VIDEOS.filter(v => cat === 'Everything' || v.cat === cat);
+  const usable = () => { const f = pool.filter(v => !r.used.includes(v.id)); return f.filter(v => f.some(o => o !== v && o.type === v.type)); };
   let fresh = usable();
-  if (!fresh.length) { r.used = r.used.filter(id => !all.some(v => v.id === id)); fresh = usable(); }
-  const { type } = pick(fresh);
+  while (!fresh.length) { // all seen: bring back the half seen longest ago
+    const seen = r.used.filter(id => pool.some(v => v.id === id)), back = new Set(seen.slice(0, Math.ceil(seen.length / 2)));
+    r.used = r.used.filter(id => !back.has(id));
+    fresh = usable();
+  }
+  const last = r.round?.crewVideo.type, other = fresh.filter(v => v.type !== last);
+  const { type } = pick(other.length ? other : fresh);
   const [a, b] = shuffle(fresh.filter(v => v.type === type));
   r.used.push(a.id, b.id);
   const cast = active(r, now).map(p => ({ id: p.id, name: p.name, av: p.av }));

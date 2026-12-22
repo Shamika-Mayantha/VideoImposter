@@ -86,3 +86,34 @@ test('video list is well formed', () => {
   for (const v of VIDEOS) assert(VIDEOS.some(o => o !== v && o.cat === v.cat && o.type === v.type), 'no partner: ' + v.title);
   console.log(VIDEOS.length, 'videos');
 });
+test('clips: unique, well formed, and every type has a real choice', () => {
+  assert.equal(new Set(VIDEOS.map(v => v.id)).size, VIDEOS.length);
+  const n = {};
+  for (const v of VIDEOS) { assert.match(v.id, /^[\w-]{11}$/); assert(Number.isInteger(v.start) && v.title && v.cat); (n[v.type] ||= new Set()).add(v.cat); }
+  for (const [type, cats] of Object.entries(n)) { assert.equal(cats.size, 1, type); assert(VIDEOS.filter(v => v.type === type).length >= 8, type); }
+});
+const redeal = (r, host) => { act(r, host, { t: 'redeal', deal: r.round.deal }, now); return [r.round.crewVideo, r.round.oddVideo]; };
+test('no clip comes back until its pool runs dry, and types do not repeat back to back', () => {
+  const { r, ps } = room(3); act(r, ps[0], { t: 'start' }, now);
+  const seen = new Set([r.round.crewVideo.id, r.round.oddVideo.id]); let type = r.round.crewVideo.type;
+  for (let i = 0; i < 120; i++) for (const v of [redeal(r, ps[0])[0], r.round.oddVideo]) {
+    assert(!seen.has(v.id), `repeat of ${v.title} on deal ${i}`); seen.add(v.id);
+    if (v === r.round.crewVideo) { assert.notEqual(v.type, type); type = v.type; }
+  }
+});
+test('a small category recycles the oldest clips first and never gets stuck', () => {
+  const { r, ps } = room(3); act(r, ps[0], { t: 'settings', category: 'Fails' }, now); act(r, ps[0], { t: 'start' }, now);
+  let before = [];
+  for (let i = 0; i < 300; i++) {
+    const [a, b] = redeal(r, ps[0]); assert.equal(a.cat, 'Fails'); assert.equal(a.type, b.type); assert.notEqual(a.id, b.id);
+    assert(!before.slice(-10).some(id => id === a.id || id === b.id), 'too soon'); before.push(a.id, b.id);
+  }
+});
+test('a new room skips clips its players met elsewhere, and ignores junk', () => {
+  const met = VIDEOS.slice(0, 150).map(v => v.id);
+  const { room: r, me } = create('NEXT', { name: 'A', seen: met.slice(0, 75) }, now);
+  join(r, { name: 'B', seen: met.slice(75) }, now); join(r, { name: 'C', seen: ['junk', 5, null, met[0]] }, now); join(r, { name: 'D', seen: 'x' }, now);
+  assert.equal(r.used.length, 150);
+  act(r, me, { t: 'start' }, now);
+  for (let i = 0; i < 60; i++) redeal(r, me).forEach(v => assert(!met.includes(v.id)));
+});

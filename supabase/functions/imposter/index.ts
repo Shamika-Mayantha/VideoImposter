@@ -88,7 +88,7 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   const body = await req.text();
   let m: any;
-  try { if (body.length > 2000) throw 0; m = JSON.parse(body); } catch { return reply({ error: 'Bad request' }, 400); }
+  try { if (body.length > 5000) throw 0; m = JSON.parse(body); } catch { return reply({ error: 'Bad request' }, 400); }
   if (!m || typeof m !== 'object') return reply({ error: 'Bad request' }, 400);
   try {
     if (m.t === 'rooms') return reply(await listRooms());
