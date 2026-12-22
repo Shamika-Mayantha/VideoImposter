@@ -15,7 +15,7 @@ Pushing to `main` updates the page only. Changes under `supabase/` need the func
 
 ## Adding clips
 
-Add a line to `videos.js` with the category, YouTube id, start second and name, then redeploy the function. Avoid two versions of one meme in the same category.
+Add a line to `videos.js` with the category, type, YouTube id, start second and name, then redeploy the function. Both clips in a round share a type, so each type needs at least two, and never two versions of one meme.
 
 ## Tests
 

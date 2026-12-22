@@ -75,11 +75,14 @@ export function view(r, me, now) {
 
 function deal(r, now) {
   const cat = r.settings.category === 'Everything' ? pick(CATEGORIES) : r.settings.category;
-  // Both videos share a category, so the impostor's honest hints can still sound plausible.
+  // Both videos are the same type (two cats, two news interviews), so the impostor's honest hints
+  // still sound right. A type is out once it has fewer than two clips this room has not seen.
   const all = VIDEOS.filter(v => v.cat === cat);
-  let fresh = all.filter(v => !r.used.includes(v.id));
-  if (fresh.length < 2) { r.used = r.used.filter(id => !all.some(v => v.id === id)); fresh = all; }
-  const [a, b] = shuffle(fresh);
+  const usable = () => { const f = all.filter(v => !r.used.includes(v.id)); return f.filter(v => f.some(o => o !== v && o.type === v.type)); };
+  let fresh = usable();
+  if (!fresh.length) { r.used = r.used.filter(id => !all.some(v => v.id === id)); fresh = usable(); }
+  const { type } = pick(fresh);
+  const [a, b] = shuffle(fresh.filter(v => v.type === type));
   r.used.push(a.id, b.id);
   const cast = active(r, now).map(p => ({ id: p.id, name: p.name, av: p.av }));
   r.round = {

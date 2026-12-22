@@ -76,12 +76,13 @@ test('ten seats at most, and videos do not repeat until a category runs dry', ()
   const { r, ps } = room(10); assert.throws(() => join(r, { name: 'x' }, now), Oops);
   act(r, ps[0], { t: 'settings', category: 'Animals' }, now); act(r, ps[0], { t: 'start' }, now);
   const seen = new Set();
-  for (let i = 0; i < 9; i++) { for (const v of [r.round.crewVideo, r.round.oddVideo]) { assert(!seen.has(v.id)); seen.add(v.id); } act(r, ps[0], { t: 'redeal', deal: r.round.deal }, now); }
+  for (let i = 0; i < 8; i++) { assert.equal(r.round.crewVideo.type, r.round.oddVideo.type); for (const v of [r.round.crewVideo, r.round.oddVideo]) { assert(!seen.has(v.id)); seen.add(v.id); } act(r, ps[0], { t: 'redeal', deal: r.round.deal }, now); }
   assert.equal(r.phase, 'watch');
 });
 test('video list is well formed', () => {
   assert.equal(new Set(VIDEOS.map(v => v.id)).size, VIDEOS.length);
   for (const v of VIDEOS) assert(/^[\w-]{11}$/.test(v.id) && v.title && Number.isInteger(v.start), v.title);
   for (const c of CATEGORIES) assert(VIDEOS.filter(v => v.cat === c).length >= 6, c);
+  for (const v of VIDEOS) assert(VIDEOS.some(o => o !== v && o.cat === v.cat && o.type === v.type), 'no partner: ' + v.title);
   console.log(VIDEOS.length, 'videos');
 });

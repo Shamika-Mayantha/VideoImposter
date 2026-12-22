@@ -17,7 +17,7 @@ const readies = await all(ps, (p, i) => say(p, { t: 'ready', deal: v[i].state.vi
 for (let i = 0; i < N; i++) { v = await all(ps, look); assert.equal(v[0].state.phase, 'hint'); const k = v.findIndex(x => x.state.you === x.state.turn); const r = await say(ps[k], { t: 'hint', text: 'qz' + i }); assert(!r.error, r.error); }
 v = await all(ps, look); assert.equal(v[0].state.phase, 'vote'); const me = v.map(x => x.state.you);
 await all(ps, (p, i) => say(p, { t: 'vote', id: me[i === odd ? (odd + 1) % N : odd] }));
-s = (await look(ps[0])).state; assert.equal(s.phase, 'reveal'); assert.equal(s.impostor, me[odd]); assert.equal(s.result, 'caught'); assert(VIDEOS.some(x => x.id === s.oddVideo.id)); console.log('PASS simultaneous votes all counted, impostor revealed');
+s = (await look(ps[0])).state; assert.equal(s.phase, 'reveal'); assert.equal(s.impostor, me[odd]); assert.equal(s.result, 'caught'); assert.equal(s.oddVideo.type, s.crewVideo.type); console.log('     pair:', s.crewVideo.title, '/', s.oddVideo.title); console.log('PASS simultaneous votes all counted, impostor revealed');
 assert((await post('{bad')).status === 400); assert((await post({ t: 'join', code: 'AAAA', name: 'x' })).error); assert((await say({ code: h.seat.code, token: 'no' }, { t: 'start' })).gone); console.log('PASS junk, wrong code and fake token rejected');
 for (const p of ps) assert((await say(p, { t: 'leave' })).left); assert((await look(ps[0])).gone); console.log('PASS room removed once empty');
 times.sort((a, b) => a - b); console.log(`${times.length} requests, median ${times[times.length >> 1] | 0} ms, slowest ${times.at(-1) | 0} ms`);
